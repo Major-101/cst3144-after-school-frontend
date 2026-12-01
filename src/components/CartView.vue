@@ -1,21 +1,31 @@
 <template>
-  <section class="cart-section">
+  <section class="cart-section" aria-label="Shopping Cart and Checkout">
     <div class="cart-header">
       <div>
         <h2>Your Shopping Cart</h2>
         <p class="cart-subtitle">Review your selected classes and complete your reservation</p>
       </div>
-      <button class="btn-continue-shopping" @click="$emit('back-to-lessons')">
+      <button
+        type="button"
+        class="btn-continue-shopping"
+        aria-label="Continue shopping and return to lesson catalog"
+        @click="$emit('back-to-lessons')"
+      >
         ← Continue Shopping
       </button>
     </div>
 
     <!-- Empty Cart State -->
-    <div v-if="cart.length === 0" class="empty-cart-card">
-      <span class="empty-cart-icon">🛒</span>
+    <div v-if="cart.length === 0" class="empty-cart-card" role="status">
+      <span class="empty-cart-icon" aria-hidden="true">🛒</span>
       <h3>Your shopping cart is empty</h3>
       <p>You haven't reserved spaces in any classes yet.</p>
-      <button class="btn-browse-classes" @click="$emit('back-to-lessons')">
+      <button
+        type="button"
+        class="btn-browse-classes"
+        aria-label="Browse lessons catalog"
+        @click="$emit('back-to-lessons')"
+      >
         Browse Lessons Catalog
       </button>
     </div>
@@ -23,7 +33,7 @@
     <!-- Populated Cart Items & Checkout Layout -->
     <div v-else class="cart-content-layout">
       <!-- Left Column: Cart Items List -->
-      <div class="cart-items-list">
+      <div class="cart-items-list" aria-label="Cart items">
         <article
           v-for="item in cart"
           :key="item._id"
@@ -32,7 +42,7 @@
           <div class="cart-item-image-wrap">
             <img
               :src="getLessonImageUrl(item.image)"
-              :alt="item.topic"
+              :alt="`${item.topic} lesson icon`"
               class="cart-item-image"
               @error="handleLessonImageError($event, item.topic)"
             />
@@ -41,8 +51,8 @@
           <div class="cart-item-details">
             <h3 class="cart-item-topic">{{ item.topic }}</h3>
             <p class="cart-item-meta">
-              <span>📍 {{ item.location }}</span>
-              <span>&bull;</span>
+              <span><span aria-hidden="true">📍</span> {{ item.location }}</span>
+              <span aria-hidden="true">&bull;</span>
               <span>Unit Price: £{{ item.price }}</span>
             </p>
             <p class="cart-item-qty">
@@ -51,9 +61,13 @@
           </div>
 
           <div class="cart-item-actions">
-            <span class="cart-item-subtotal">£{{ item.price * item.quantity }}</span>
+            <span class="cart-item-subtotal" :aria-label="`Subtotal ${item.price * item.quantity} pounds`">
+              £{{ item.price * item.quantity }}
+            </span>
             <button
+              type="button"
               class="btn-remove"
+              :aria-label="`Remove 1 space of ${item.topic} from cart`"
               @click="$emit('remove-item', item)"
               title="Remove 1 space from cart"
             >
@@ -88,7 +102,7 @@
         </div>
 
         <!-- Checkout Form Card -->
-        <section class="checkout-card">
+        <section class="checkout-card" aria-label="Customer checkout form">
           <div class="checkout-header">
             <h3>Customer Checkout</h3>
             <span class="checkout-badge">Required</span>
@@ -98,7 +112,7 @@
             <!-- Name Field -->
             <div class="form-group">
               <label for="checkout-name" class="form-label">
-                Full Name <span class="required">*</span>
+                Full Name <span class="required" aria-hidden="true">*</span>
               </label>
               <div class="input-wrap">
                 <input
@@ -111,15 +125,23 @@
                     'is-valid': checkoutName && isNameValid,
                     'is-invalid': checkoutName && !isNameValid
                   }"
+                  :aria-invalid="Boolean(checkoutName && !isNameValid)"
+                  :aria-describedby="checkoutName && !isNameValid ? 'checkout-name-error' : 'checkout-name-hint'"
                   autocomplete="name"
+                  required
                   :disabled="isSubmitting"
                 />
-                <span v-if="checkoutName && isNameValid" class="valid-icon">✓</span>
+                <span v-if="checkoutName && isNameValid" class="valid-icon" aria-hidden="true">✓</span>
               </div>
-              <p v-if="checkoutName && !isNameValid" class="field-error-msg">
+              <p
+                v-if="checkoutName && !isNameValid"
+                id="checkout-name-error"
+                class="field-error-msg"
+                role="alert"
+              >
                 Name must contain letters and spaces only.
               </p>
-              <p v-else class="field-hint">
+              <p v-else id="checkout-name-hint" class="field-hint">
                 Letters and spaces only
               </p>
             </div>
@@ -127,7 +149,7 @@
             <!-- Phone Field -->
             <div class="form-group">
               <label for="checkout-phone" class="form-label">
-                Phone Number <span class="required">*</span>
+                Phone Number <span class="required" aria-hidden="true">*</span>
               </label>
               <div class="input-wrap">
                 <input
@@ -140,21 +162,29 @@
                     'is-valid': checkoutPhone && isPhoneValid,
                     'is-invalid': checkoutPhone && !isPhoneValid
                   }"
+                  :aria-invalid="Boolean(checkoutPhone && !isPhoneValid)"
+                  :aria-describedby="checkoutPhone && !isPhoneValid ? 'checkout-phone-error' : 'checkout-phone-hint'"
                   autocomplete="tel"
+                  required
                   :disabled="isSubmitting"
                 />
-                <span v-if="checkoutPhone && isPhoneValid" class="valid-icon">✓</span>
+                <span v-if="checkoutPhone && isPhoneValid" class="valid-icon" aria-hidden="true">✓</span>
               </div>
-              <p v-if="checkoutPhone && !isPhoneValid" class="field-error-msg">
+              <p
+                v-if="checkoutPhone && !isPhoneValid"
+                id="checkout-phone-error"
+                class="field-error-msg"
+                role="alert"
+              >
                 Phone must contain numbers only.
               </p>
-              <p v-else class="field-hint">
+              <p v-else id="checkout-phone-hint" class="field-hint">
                 Digits only (e.g. 07123456789)
               </p>
             </div>
 
             <!-- Submission Error Message -->
-            <div v-if="checkoutError" class="checkout-error-box">
+            <div v-if="checkoutError" class="checkout-error-box" role="alert">
               <strong>Booking Failed:</strong> {{ checkoutError }}
             </div>
 
@@ -163,8 +193,9 @@
               type="submit"
               class="btn-checkout"
               :disabled="!isCheckoutValid"
+              :aria-busy="isSubmitting"
             >
-              <span v-if="isSubmitting" class="checkout-spinner"></span>
+              <span v-if="isSubmitting" class="checkout-spinner" aria-hidden="true"></span>
               <span>{{ isSubmitting ? 'Processing Booking...' : `Confirm & Book (£${totalCartPrice})` }}</span>
             </button>
           </form>
@@ -260,6 +291,7 @@ defineExpose({ resetForm });
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 1rem;
   margin-bottom: 2rem;
   padding-bottom: 1rem;
   border-bottom: 2px solid #e2e8f0;
@@ -286,12 +318,21 @@ defineExpose({ resetForm });
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
+  flex-shrink: 0;
   transition: all 0.2s ease;
 }
 
 .btn-continue-shopping:hover {
   background-color: #f1f5f9;
   border-color: #94a3b8;
+}
+
+.btn-continue-shopping:focus-visible,
+.btn-browse-classes:focus-visible,
+.btn-remove:focus-visible,
+.btn-checkout:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
 }
 
 .empty-cart-card {
@@ -339,7 +380,7 @@ defineExpose({ resetForm });
 /* Cart Layout: Two Columns on Desktop */
 .cart-content-layout {
   display: grid;
-  grid-template-columns: 1fr 380px;
+  grid-template-columns: minmax(0, 1fr) 380px;
   gap: 2rem;
   align-items: start;
 }
@@ -348,6 +389,7 @@ defineExpose({ resetForm });
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  min-width: 0;
 }
 
 .cart-item-card {
@@ -358,6 +400,7 @@ defineExpose({ resetForm });
   display: flex;
   align-items: center;
   gap: 1.25rem;
+  min-width: 0;
   box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04);
   transition: box-shadow 0.2s ease;
 }
@@ -388,6 +431,7 @@ defineExpose({ resetForm });
 
 .cart-item-details {
   flex: 1;
+  min-width: 0;
 }
 
 .cart-item-topic {
@@ -395,6 +439,7 @@ defineExpose({ resetForm });
   font-size: 1.15rem;
   font-weight: 700;
   color: #0f172a;
+  word-break: break-word;
 }
 
 .cart-item-meta {
@@ -402,7 +447,8 @@ defineExpose({ resetForm });
   font-size: 0.88rem;
   color: #64748b;
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.5rem;
   align-items: center;
 }
 
@@ -449,6 +495,7 @@ defineExpose({ resetForm });
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
+  min-width: 0;
 }
 
 .summary-card {
@@ -582,6 +629,11 @@ defineExpose({ resetForm });
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 }
 
+.form-input:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 1px;
+}
+
 .form-input.is-valid {
   border-color: #10b981;
   padding-right: 2.2rem;
@@ -676,7 +728,7 @@ defineExpose({ resetForm });
 /* Responsive adjustments */
 @media (max-width: 960px) {
   .cart-content-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -699,8 +751,32 @@ defineExpose({ resetForm });
 @media (max-width: 640px) {
   .cart-header {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
     gap: 0.75rem;
+  }
+
+  .cart-header h2 {
+    font-size: 1.45rem;
+  }
+
+  .btn-continue-shopping {
+    width: 100%;
+    text-align: center;
+  }
+
+  .cart-item-card {
+    padding: 1rem;
+    gap: 0.9rem;
+  }
+
+  .cart-item-image-wrap {
+    width: 64px;
+    height: 64px;
+  }
+
+  .summary-card,
+  .checkout-card {
+    padding: 1.15rem;
   }
 }
 </style>

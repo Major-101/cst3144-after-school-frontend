@@ -3,26 +3,34 @@
     <!-- Top Navigation Header -->
     <header class="navbar">
       <div class="nav-container">
-        <div class="brand" @click="showCart = false" style="cursor: pointer;" title="Go to Lesson Catalog">
-          <span class="brand-icon">🎓</span>
-          <h1 class="brand-title">After-School Classes &amp; Activities</h1>
-        </div>
+        <button
+          type="button"
+          class="brand"
+          aria-label="After-School Classes and Activities, go to lesson catalog"
+          @click="showCart = false"
+        >
+          <span class="brand-icon" aria-hidden="true">🎓</span>
+          <span class="brand-title">After-School Classes &amp; Activities</span>
+        </button>
 
         <div class="nav-actions">
           <!-- Toggleable Cart / Back Button -->
           <button
+            type="button"
             class="cart-btn"
             :class="{ 'in-cart-view': showCart }"
             :disabled="cart.length === 0 && !showCart"
+            :aria-pressed="showCart"
+            :aria-label="showCart ? 'Back to lessons catalog' : `Open shopping cart, ${totalCartCount} items`"
             @click="showCart = !showCart"
             :title="showCart ? 'Return to Lesson Catalog' : 'View Shopping Cart'"
           >
             <template v-if="showCart">
-              <span class="cart-icon">←</span>
+              <span class="cart-icon" aria-hidden="true">←</span>
               <span class="cart-text">Back to Lessons</span>
             </template>
             <template v-else>
-              <span class="cart-icon">🛒</span>
+              <span class="cart-icon" aria-hidden="true">🛒</span>
               <span class="cart-text">Cart</span>
               <span class="cart-badge">{{ totalCartCount }}</span>
             </template>
@@ -34,9 +42,14 @@
     <!-- Main Content Container -->
     <main class="main-content">
       <!-- Order Confirmation Banner (shown upon successful checkout) -->
-      <section v-if="orderConfirmation" class="confirmation-banner" role="alert">
+      <section
+        v-if="orderConfirmation"
+        class="confirmation-banner"
+        role="status"
+        aria-live="polite"
+      >
         <div class="confirmation-card">
-          <div class="confirmation-icon">🎉</div>
+          <div class="confirmation-icon" aria-hidden="true">🎉</div>
           <div class="confirmation-content">
             <h2>Order Placed Successfully!</h2>
             <p class="confirmation-order-id">
@@ -57,7 +70,9 @@
             </div>
           </div>
           <button
+            type="button"
             class="btn-dismiss-confirmation"
+            aria-label="Dismiss order confirmation"
             @click="orderConfirmation = null"
             title="Dismiss confirmation"
           >
@@ -66,38 +81,92 @@
         </div>
       </section>
 
-      <!-- Loading State (Initial Load) -->
-      <section v-if="loading && lessons.length === 0" class="state-container">
-        <div class="spinner"></div>
-        <p>Loading available classes...</p>
+      <!-- Initial Loading Skeleton & Spinner State -->
+      <section
+        v-if="loading && lessons.length === 0"
+        class="catalog-section"
+        aria-busy="true"
+        aria-label="Loading lessons"
+      >
+        <div class="loading-status-bar" role="status" aria-live="polite">
+          <div class="spinner spinner-sm" aria-hidden="true"></div>
+          <span>Loading available classes... (If the server is waking up, this may take a few seconds)</span>
+        </div>
+
+        <div class="lessons-grid" aria-hidden="true">
+          <div v-for="n in 6" :key="n" class="skeleton-card">
+            <div class="skeleton-image shimmer"></div>
+            <div class="skeleton-body">
+              <div class="skeleton-line title shimmer"></div>
+              <div class="skeleton-line shimmer"></div>
+              <div class="skeleton-line shimmer"></div>
+              <div class="skeleton-line short shimmer"></div>
+              <div class="skeleton-btn shimmer"></div>
+            </div>
+          </div>
+        </div>
       </section>
 
-      <!-- Error State -->
+      <!-- Initial Error / Server Waking Up Retry State -->
       <section v-else-if="error && lessons.length === 0" class="state-container error-state">
-        <div class="error-card">
-          <span class="error-icon">⚠️</span>
-          <h2>Unable to Load Classes</h2>
-          <p>{{ error }}</p>
-          <button class="btn-retry" @click="loadLessons">Try Again</button>
+        <div class="error-card" role="alert">
+          <span class="error-icon" aria-hidden="true">⚠️</span>
+          <h2>Backend Temporarily Unavailable</h2>
+          <p class="error-message">{{ error }}</p>
+          <p class="error-hint">
+            The backend server may still be waking up or unreachable. Please check your connection and try again.
+          </p>
+          <button
+            type="button"
+            class="btn-retry"
+            aria-label="Retry loading lessons"
+            @click="loadLessons"
+          >
+            Retry Connection
+          </button>
         </div>
       </section>
 
       <!-- VIEW 1: LESSON CATALOG VIEW (when showCart is false) -->
-      <section v-else-if="!showCart" class="catalog-section">
+      <section v-else-if="!showCart" class="catalog-section" :aria-busy="isSearching">
+        <!-- Friendly Retry Banner if Search / Refresh Fails while Catalog is Visible -->
+        <div v-if="error" class="api-error-banner" role="alert">
+          <div class="api-error-text">
+            <span aria-hidden="true">⚠️</span>
+            <span><strong>Connection issue:</strong> {{ error }}. The server may be waking up.</span>
+          </div>
+          <button
+            type="button"
+            class="btn-banner-retry"
+            aria-label="Retry fetching lessons"
+            @click="retryLastFetch"
+          >
+            Retry
+          </button>
+        </div>
+
         <!-- Live Search Bar -->
-        <div class="search-box-wrap">
-          <span class="search-icon">🔍</span>
+        <div class="search-box-wrap" role="search">
+          <span class="search-icon" aria-hidden="true">🔍</span>
           <input
-            type="text"
+            type="search"
             v-model="searchQuery"
             class="search-input"
             placeholder="Search classes by subject, location, price, or spaces..."
-            aria-label="Search classes"
+            aria-label="Search classes by subject, location, price, or spaces"
           />
-          <span v-if="isSearching" class="search-spinner" title="Searching..."></span>
+          <span
+            v-if="isSearching"
+            class="search-spinner"
+            role="status"
+            aria-label="Searching lessons"
+            title="Searching..."
+          ></span>
           <button
             v-if="searchQuery"
+            type="button"
             class="btn-clear"
+            aria-label="Clear search query"
             @click="clearSearch"
             title="Clear search"
           >
@@ -106,56 +175,72 @@
         </div>
 
         <!-- Sorting Controls Toolbar -->
-        <div class="sort-toolbar">
-          <div class="sort-group">
-            <span class="sort-heading">Sort by:</span>
+        <div class="sort-toolbar" role="region" aria-label="Lesson sorting controls">
+          <fieldset class="sort-group">
+            <legend class="sort-heading">Sort by:</legend>
             <div class="sort-options">
               <label class="sort-radio-label">
-                <input type="radio" value="topic" v-model="sortBy" />
+                <input type="radio" name="sort-by" value="topic" v-model="sortBy" />
                 <span>Subject</span>
               </label>
               <label class="sort-radio-label">
-                <input type="radio" value="location" v-model="sortBy" />
+                <input type="radio" name="sort-by" value="location" v-model="sortBy" />
                 <span>Location</span>
               </label>
               <label class="sort-radio-label">
-                <input type="radio" value="price" v-model="sortBy" />
+                <input type="radio" name="sort-by" value="price" v-model="sortBy" />
                 <span>Price</span>
               </label>
               <label class="sort-radio-label">
-                <input type="radio" value="space" v-model="sortBy" />
+                <input type="radio" name="sort-by" value="space" v-model="sortBy" />
                 <span>Spaces</span>
               </label>
             </div>
-          </div>
+          </fieldset>
 
-          <div class="sort-group">
-            <span class="sort-heading">Order:</span>
+          <fieldset class="sort-group">
+            <legend class="sort-heading">Order:</legend>
             <div class="sort-options">
               <label class="sort-radio-label">
-                <input type="radio" value="asc" v-model="sortOrder" />
+                <input type="radio" name="sort-order" value="asc" v-model="sortOrder" />
                 <span>Ascending (A-Z / Low-High)</span>
               </label>
               <label class="sort-radio-label">
-                <input type="radio" value="desc" v-model="sortOrder" />
+                <input type="radio" name="sort-order" value="desc" v-model="sortOrder" />
                 <span>Descending (Z-A / High-Low)</span>
               </label>
             </div>
-          </div>
+          </fieldset>
         </div>
 
         <!-- Catalog Header Info -->
         <div class="catalog-header">
           <h2>Available Lessons</h2>
-          <span class="catalog-count">
-            {{ sortedLessons.length }} {{ sortedLessons.length === 1 ? 'class' : 'classes' }}
-            {{ searchQuery.trim() ? `found for "${searchQuery.trim()}"` : 'listed' }}
+          <span class="catalog-count" aria-live="polite">
+            <template v-if="isSearching">Searching classes...</template>
+            <template v-else>
+              {{ sortedLessons.length }} {{ sortedLessons.length === 1 ? 'class' : 'classes' }}
+              {{ searchQuery.trim() ? `found for "${searchQuery.trim()}"` : 'listed' }}
+            </template>
           </span>
         </div>
 
+        <!-- Search Loading Skeleton Overlay -->
+        <div v-if="isSearching && sortedLessons.length === 0" class="lessons-grid" aria-hidden="true">
+          <div v-for="n in 3" :key="n" class="skeleton-card">
+            <div class="skeleton-image shimmer"></div>
+            <div class="skeleton-body">
+              <div class="skeleton-line title shimmer"></div>
+              <div class="skeleton-line shimmer"></div>
+              <div class="skeleton-line short shimmer"></div>
+              <div class="skeleton-btn shimmer"></div>
+            </div>
+          </div>
+        </div>
+
         <!-- Empty Search Results State -->
-        <div v-if="sortedLessons.length === 0" class="no-results-card">
-          <span class="no-results-icon">🔎</span>
+        <div v-else-if="sortedLessons.length === 0" class="no-results-card" role="status">
+          <span class="no-results-icon" aria-hidden="true">🔎</span>
           <h3>No matching classes found</h3>
           <p v-if="searchQuery.trim()">
             We couldn't find any lessons matching "<strong>{{ searchQuery.trim() }}</strong>".
@@ -163,13 +248,19 @@
           <p v-else>
             No classes are currently available in the database.
           </p>
-          <button v-if="searchQuery.trim()" class="btn-clear-search" @click="clearSearch">
+          <button
+            v-if="searchQuery.trim()"
+            type="button"
+            class="btn-clear-search"
+            aria-label="Clear search filter"
+            @click="clearSearch"
+          >
             Clear Search Filter
           </button>
         </div>
 
         <!-- Responsive Lesson Card Grid -->
-        <div v-else class="lessons-grid">
+        <div v-else class="lessons-grid" :class="{ 'is-refreshing': isSearching }">
           <LessonCard
             v-for="lesson in sortedLessons"
             :key="lesson._id"
@@ -308,6 +399,15 @@ const performSearch = async (query) => {
     error.value = err.message || 'Search request failed.';
   } finally {
     isSearching.value = false;
+  }
+};
+
+// Retry whichever fetch was last active (full list or active search query)
+const retryLastFetch = () => {
+  if (searchQuery.value.trim()) {
+    performSearch(searchQuery.value);
+  } else {
+    loadLessons();
   }
 };
 
@@ -453,6 +553,15 @@ onMounted(() => {
   background-color: #f8fafc;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   color: #1e293b;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+/* Global focus-visible styling inside component tree */
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
 }
 
 /* Top Navbar */
@@ -472,17 +581,28 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 1rem;
+  box-sizing: border-box;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 0.6rem;
+  background: none;
+  border: none;
+  padding: 0.25rem 0.4rem;
+  margin: -0.25rem -0.4rem;
+  border-radius: 8px;
+  cursor: pointer;
   user-select: none;
+  text-align: left;
+  min-width: 0;
 }
 
 .brand-icon {
   font-size: 1.6rem;
+  flex-shrink: 0;
 }
 
 .brand-title {
@@ -490,11 +610,17 @@ onMounted(() => {
   font-size: 1.35rem;
   font-weight: 700;
   color: #0f172a;
+  line-height: 1.25;
+}
+
+.nav-actions {
+  flex-shrink: 0;
 }
 
 .cart-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
   padding: 0.55rem 1.15rem;
   background-color: #2563eb;
@@ -554,6 +680,7 @@ onMounted(() => {
   max-width: 1200px;
   margin: 0 auto;
   padding: 2rem 1.5rem;
+  box-sizing: border-box;
 }
 
 /* Order Confirmation Banner */
@@ -586,6 +713,7 @@ onMounted(() => {
 
 .confirmation-content {
   flex: 1;
+  min-width: 0;
 }
 
 .confirmation-content h2 {
@@ -598,6 +726,7 @@ onMounted(() => {
   margin: 0 0 0.5rem;
   color: #15803d;
   font-size: 0.95rem;
+  word-break: break-all;
 }
 
 .confirmation-thankyou {
@@ -630,7 +759,6 @@ onMounted(() => {
 }
 
 .btn-dismiss-confirmation {
-  background: none;
   border: 1px solid #86efac;
   background-color: #ffffff;
   color: #166534;
@@ -639,6 +767,7 @@ onMounted(() => {
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
+  flex-shrink: 0;
   transition: all 0.2s ease;
 }
 
@@ -647,7 +776,22 @@ onMounted(() => {
   border-color: #4ade80;
 }
 
-/* Loading & Error States */
+/* Loading Skeletons & Spinners */
+.loading-status-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.9rem 1.25rem;
+  margin-bottom: 1.5rem;
+  color: #475569;
+  font-size: 0.95rem;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
 .state-container {
   display: flex;
   flex-direction: column;
@@ -668,16 +812,83 @@ onMounted(() => {
   margin-bottom: 1rem;
 }
 
+.spinner-sm {
+  width: 20px;
+  height: 20px;
+  border-width: 3px;
+  margin-bottom: 0;
+  flex-shrink: 0;
+}
+
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
 
+.skeleton-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.skeleton-image {
+  width: 100%;
+  height: 180px;
+  background-color: #e2e8f0;
+}
+
+.skeleton-body {
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.skeleton-line {
+  height: 14px;
+  border-radius: 6px;
+  background-color: #e2e8f0;
+}
+
+.skeleton-line.title {
+  height: 20px;
+  width: 75%;
+  margin-bottom: 0.35rem;
+}
+
+.skeleton-line.short {
+  width: 55%;
+}
+
+.skeleton-btn {
+  height: 38px;
+  border-radius: 8px;
+  margin-top: 0.5rem;
+  background-color: #e2e8f0;
+}
+
+.shimmer {
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Error States & Retry Banner */
 .error-card {
   background-color: #ffffff;
   border: 1px solid #fee2e2;
   border-radius: 12px;
   padding: 2rem;
-  max-width: 450px;
+  max-width: 460px;
+  width: 100%;
+  box-sizing: border-box;
   box-shadow: 0 4px 6px -1px rgba(239, 68, 68, 0.1);
 }
 
@@ -690,19 +901,70 @@ onMounted(() => {
   color: #991b1b;
 }
 
+.error-message {
+  margin: 0.5rem 0;
+  color: #b91c1c;
+  font-weight: 500;
+}
+
+.error-hint {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+  color: #64748b;
+  line-height: 1.45;
+}
+
 .btn-retry {
-  margin-top: 1rem;
-  padding: 0.6rem 1.25rem;
+  margin-top: 1.25rem;
+  padding: 0.65rem 1.4rem;
   background-color: #dc2626;
   color: #ffffff;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s;
 }
 
 .btn-retry:hover {
+  background-color: #b91c1c;
+}
+
+.api-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  border-radius: 10px;
+  padding: 0.85rem 1.25rem;
+  margin-bottom: 1.25rem;
+  font-size: 0.92rem;
+}
+
+.api-error-text {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.btn-banner-retry {
+  padding: 0.4rem 0.9rem;
+  background-color: #dc2626;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
+}
+
+.btn-banner-retry:hover {
   background-color: #b91c1c;
 }
 
@@ -728,16 +990,22 @@ onMounted(() => {
 .search-icon {
   font-size: 1.2rem;
   color: #64748b;
+  flex-shrink: 0;
 }
 
 .search-input {
   flex: 1;
+  min-width: 0;
   border: none;
   outline: none;
   font-size: 1rem;
   color: #0f172a;
   margin-left: 0.75rem;
   background: transparent;
+}
+
+.search-input:focus-visible {
+  outline: none;
 }
 
 .search-input::placeholder {
@@ -752,16 +1020,18 @@ onMounted(() => {
   border-radius: 50%;
   animation: spin 0.6s linear infinite;
   margin-right: 0.5rem;
+  flex-shrink: 0;
 }
 
 .btn-clear {
   background: none;
   border: none;
-  color: #94a3b8;
+  color: #64748b;
   cursor: pointer;
   font-size: 1.1rem;
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
+  flex-shrink: 0;
   transition: color 0.15s, background-color 0.15s;
 }
 
@@ -786,16 +1056,22 @@ onMounted(() => {
 }
 
 .sort-group {
+  border: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.85rem;
+  min-width: 0;
 }
 
 .sort-heading {
   font-weight: 700;
   font-size: 0.95rem;
   color: #0f172a;
+  padding: 0;
+  float: left;
 }
 
 .sort-options {
@@ -825,9 +1101,18 @@ onMounted(() => {
   border-color: #cbd5e1;
 }
 
+.sort-radio-label:has(input[type="radio"]:focus-visible) {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+
 .sort-radio-label input[type="radio"] {
   accent-color: #2563eb;
   cursor: pointer;
+}
+
+.sort-radio-label input[type="radio"]:focus-visible {
+  outline: none;
 }
 
 /* Catalog Header */
@@ -835,6 +1120,7 @@ onMounted(() => {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  gap: 1rem;
   margin-bottom: 1.25rem;
   border-bottom: 2px solid #e2e8f0;
   padding-bottom: 0.75rem;
@@ -899,8 +1185,13 @@ onMounted(() => {
 /* Responsive Card Grid */
 .lessons-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 1.5rem;
+  transition: opacity 0.2s ease;
+}
+
+.lessons-grid.is-refreshing {
+  opacity: 0.65;
 }
 
 /* Responsive adjustments */
@@ -922,13 +1213,78 @@ onMounted(() => {
 @media (max-width: 640px) {
   .nav-container {
     flex-direction: column;
+    align-items: stretch;
+    padding: 0.75rem 1rem;
     gap: 0.75rem;
     text-align: center;
+  }
+
+  .brand {
+    justify-content: center;
+  }
+
+  .brand-title {
+    font-size: 1.15rem;
+  }
+
+  .cart-btn {
+    width: 100%;
+  }
+
+  .main-content {
+    padding: 1.25rem 1rem;
+  }
+
+  .search-box-wrap {
+    padding: 0.65rem 0.9rem;
+  }
+
+  .search-input {
+    font-size: 0.95rem;
+    margin-left: 0.5rem;
+  }
+
+  .sort-toolbar {
+    padding: 1rem;
+    gap: 1rem;
+  }
+
+  .sort-group {
+    width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .sort-options {
+    width: 100%;
+    gap: 0.5rem;
+  }
+
+  .sort-radio-label {
+    flex: 1 1 auto;
+    justify-content: center;
+    font-size: 0.85rem;
+    padding: 0.4rem 0.6rem;
   }
 
   .catalog-header {
     flex-direction: column;
     gap: 0.25rem;
+  }
+
+  .lessons-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .api-error-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .btn-banner-retry {
+    width: 100%;
   }
 }
 </style>

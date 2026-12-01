@@ -7,11 +7,11 @@
     <div class="card-image-wrap">
       <img
         :src="getLessonImageUrl(lesson.image)"
-        :alt="lesson.topic"
+        :alt="`${lesson.topic} lesson icon`"
         class="lesson-image"
         @error="handleLessonImageError($event, lesson.topic)"
       />
-      <span v-if="lesson.space === 0" class="sold-out-badge">Sold Out</span>
+      <span v-if="lesson.space === 0" class="sold-out-badge" aria-label="Sold out">Sold Out</span>
       <span v-else-if="lesson.space <= 2" class="low-stock-badge">Only {{ lesson.space }} left!</span>
     </div>
 
@@ -21,17 +21,17 @@
 
       <div class="lesson-details">
         <p class="detail-row">
-          <span class="detail-label">📍 Location:</span>
+          <span class="detail-label"><span aria-hidden="true">📍</span> Location:</span>
           <span class="detail-value">{{ lesson.location }}</span>
         </p>
 
         <p class="detail-row">
-          <span class="detail-label">🏷️ Price:</span>
+          <span class="detail-label"><span aria-hidden="true">🏷️</span> Price:</span>
           <span class="detail-value price-tag">£{{ lesson.price }}</span>
         </p>
 
         <p class="detail-row">
-          <span class="detail-label">🪑 Spaces:</span>
+          <span class="detail-label"><span aria-hidden="true">🪑</span> Spaces:</span>
           <span
             class="detail-value space-tag"
             :class="{ 'no-space': lesson.space === 0, 'low-space': lesson.space > 0 && lesson.space <= 2 }"
@@ -45,8 +45,10 @@
     <!-- Card Footer -->
     <div class="card-footer">
       <button
+        type="button"
         class="btn-add-cart"
         :disabled="lesson.space === 0"
+        :aria-label="lesson.space > 0 ? `Add ${lesson.topic} to cart (${lesson.space} spaces left)` : `${lesson.topic} is sold out`"
         @click="$emit('add-to-cart', lesson)"
       >
         <span v-if="lesson.space > 0">Add to Cart</span>
@@ -79,6 +81,7 @@ defineEmits(['add-to-cart']);
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
   box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
 }
@@ -178,16 +181,20 @@ defineEmits(['add-to-cart']);
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.5rem;
   font-size: 0.92rem;
 }
 
 .detail-label {
   color: #64748b;
+  flex-shrink: 0;
 }
 
 .detail-value {
   font-weight: 600;
   color: #1e293b;
+  text-align: right;
+  word-break: break-word;
 }
 
 .price-tag {
@@ -229,6 +236,11 @@ defineEmits(['add-to-cart']);
 
 .btn-add-cart:hover:not(:disabled) {
   background-color: #1d4ed8;
+}
+
+.btn-add-cart:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
 }
 
 .btn-add-cart:disabled {
