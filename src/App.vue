@@ -145,33 +145,69 @@
           </button>
         </div>
 
-        <!-- Live Search Bar -->
-        <div class="search-box-wrap" role="search">
-          <span class="search-icon" aria-hidden="true">🔍</span>
-          <input
-            type="search"
-            v-model="searchQuery"
-            class="search-input"
-            placeholder="Search classes by subject, location, price, or spaces..."
-            aria-label="Search classes by subject, location, price, or spaces"
-          />
-          <span
-            v-if="isSearching"
-            class="search-spinner"
-            role="status"
-            aria-label="Searching lessons"
-            title="Searching..."
-          ></span>
-          <button
-            v-if="searchQuery"
-            type="button"
-            class="btn-clear"
-            aria-label="Clear search query"
-            @click="clearSearch"
-            title="Clear search"
-          >
-            ✕
-          </button>
+        <!-- Search & Teacher Filter Row -->
+        <div class="search-filter-row">
+          <!-- Live Search Bar -->
+          <div class="search-box-wrap" role="search">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input
+              type="search"
+              v-model="searchQuery"
+              class="search-input"
+              placeholder="Search classes by subject, teacher, location, price, or spaces..."
+              aria-label="Search classes by subject, teacher, location, price, or spaces"
+            />
+            <span
+              v-if="isSearching"
+              class="search-spinner"
+              role="status"
+              aria-label="Searching lessons"
+              title="Searching..."
+            ></span>
+            <button
+              v-if="searchQuery"
+              type="button"
+              class="btn-clear"
+              aria-label="Clear search query"
+              @click="clearSearch"
+              title="Clear search"
+            >
+              ✕
+            </button>
+          </div>
+
+          <!-- Teacher Selector / Filter -->
+          <div class="teacher-filter-wrap">
+            <label for="teacher-filter" class="teacher-filter-label">
+              <span aria-hidden="true">👩‍🏫</span> Teacher:
+            </label>
+            <select
+              id="teacher-filter"
+              v-model="selectedTeacher"
+              class="teacher-select"
+              aria-label="Filter lessons by teacher"
+            >
+              <option value="">All Teachers</option>
+              <option
+                v-for="teacher in teacherOptions"
+                :key="teacher.fullName"
+                :value="teacher.fullName"
+              >
+                {{ teacher.firstName }} {{ teacher.lastName }}
+                <template v-if="teacher.lessonCount"> ({{ teacher.lessonCount }})</template>
+              </option>
+            </select>
+            <button
+              v-if="selectedTeacher"
+              type="button"
+              class="btn-clear-teacher"
+              aria-label="Clear teacher filter"
+              @click="selectedTeacher = ''"
+              title="Show all teachers"
+            >
+              ✕
+            </button>
+          </div>
         </div>
 
         <!-- Sorting Controls Toolbar -->
@@ -220,7 +256,9 @@
             <template v-if="isSearching">Searching classes...</template>
             <template v-else>
               {{ sortedLessons.length }} {{ sortedLessons.length === 1 ? 'class' : 'classes' }}
-              {{ searchQuery.trim() ? `found for "${searchQuery.trim()}"` : 'listed' }}
+              <template v-if="searchQuery.trim()"> found for "{{ searchQuery.trim() }}"</template>
+              <template v-if="selectedTeacher"> taught by {{ selectedTeacher }}</template>
+              <template v-if="!searchQuery.trim() && !selectedTeacher"> listed</template>
             </template>
           </span>
         </div>
@@ -238,24 +276,24 @@
           </div>
         </div>
 
-        <!-- Empty Search Results State -->
+        <!-- Empty Search / Filter Results State -->
         <div v-else-if="sortedLessons.length === 0" class="no-results-card" role="status">
           <span class="no-results-icon" aria-hidden="true">🔎</span>
           <h3>No matching classes found</h3>
-          <p v-if="searchQuery.trim()">
-            We couldn't find any lessons matching "<strong>{{ searchQuery.trim() }}</strong>".
+          <p v-if="hasActiveFilters">
+            We couldn't find any lessons matching your current search or teacher filter.
           </p>
           <p v-else>
             No classes are currently available in the database.
           </p>
           <button
-            v-if="searchQuery.trim()"
+            v-if="hasActiveFilters"
             type="button"
             class="btn-clear-search"
-            aria-label="Clear search filter"
-            @click="clearSearch"
+            aria-label="Clear all search and teacher filters"
+            @click="clearAllFilters"
           >
-            Clear Search Filter
+            Clear Filters
           </button>
         </div>
 
@@ -265,6 +303,7 @@
             v-for="lesson in sortedLessons"
             :key="lesson._id"
             :lesson="lesson"
+            :enrolment="enrolmentByLessonId[lesson._id] ?? null"
             @add-to-cart="addToCart"
           />
         </div>
@@ -294,20 +333,25 @@ import CartView from './components/CartView.vue';
 import {
   fetchLessons,
   searchLessons,
+  fetchTeachers,
+  fetchLessonEnrolment,
   createOrder,
   updateLessonSpaces
 } from './services/apiService';
 
 // Reactive State
 const lessons = ref([]);
+const teachers = ref([]);
+const enrolmentByLessonId = ref({});
 const cart = ref([]);
 const loading = ref(true);
 const error = ref(null);
 const showCart = ref(false); // Toggle between Lesson Catalog (false) and Cart View (true)
 const cartViewRef = ref(null);
 
-// Search State
+// Search & Teacher Filter State
 const searchQuery = ref('');
+const selectedTeacher = ref('');
 const isSearching = ref(false);
 let searchDebounceTimer = null;
 
@@ -328,6 +372,41 @@ const totalCartCount = computed(() => {
 // Total cart monetary price
 const totalCartPrice = computed(() => {
   return cart.value.reduce((total, item) => total + (item.price * item.quantity), 0);
+});
+
+const hasActiveFilters = computed(() => {
+  return Boolean(searchQuery.value.trim() || selectedTeacher.value);
+});
+
+// Derive distinct teachers from a lesson array (used as fallback if GET /teachers is unavailable)
+const deriveTeachersFromLessons = (lessonList) => {
+  const map = new Map();
+  for (const lesson of lessonList) {
+    const firstName = lesson.teacher?.firstName ?? lesson.firstName;
+    const lastName = lesson.teacher?.lastName ?? lesson.lastName;
+    if (!firstName || !lastName) continue;
+
+    const fullName = `${String(firstName).trim()} ${String(lastName).trim()}`;
+    const existing = map.get(fullName.toLowerCase());
+    if (existing) {
+      existing.lessonCount += 1;
+    } else {
+      map.set(fullName.toLowerCase(), {
+        firstName: String(firstName).trim(),
+        lastName: String(lastName).trim(),
+        fullName,
+        lessonCount: 1
+      });
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) => a.lastName.localeCompare(b.lastName));
+};
+
+// Options displayed in the teacher dropdown (prefers backend /teachers, falls back to loaded lessons)
+const teacherOptions = computed(() => {
+  if (teachers.value.length > 0) return teachers.value;
+  return deriveTeachersFromLessons(lessons.value);
 });
 
 // Helper: Synchronize spaces on fetched lessons with local cart items
@@ -364,14 +443,43 @@ const sortedLessons = computed(() => {
   });
 });
 
+// Fetch enrolment counts for visible lessons asynchronously without blocking catalog rendering
+const loadEnrolmentsForLessons = async (lessonList) => {
+  const results = await Promise.allSettled(
+    lessonList.map(lesson => fetchLessonEnrolment(lesson._id))
+  );
+
+  const updatedMap = { ...enrolmentByLessonId.value };
+  results.forEach((result) => {
+    if (result.status === 'fulfilled' && result.value?.lessonId) {
+      updatedMap[result.value.lessonId] = result.value.enrolment;
+    }
+  });
+  enrolmentByLessonId.value = updatedMap;
+};
+
+// Load distinct teachers from backend GET /teachers (gracefully falls back to lesson list)
+const loadTeachers = async () => {
+  try {
+    const data = await fetchTeachers();
+    if (Array.isArray(data) && data.length > 0) {
+      teachers.value = data;
+    }
+  } catch (err) {
+    console.warn('[Frontend] GET /teachers unavailable, falling back to lesson teacher fields:', err.message);
+  }
+};
+
 // Fetch all lessons from backend API on mount
 const loadLessons = async () => {
   loading.value = true;
   error.value = null;
 
   try {
-    const data = await fetchLessons();
-    lessons.value = syncLessonsWithCart(Array.isArray(data) ? data : []);
+    const data = await fetchLessons(selectedTeacher.value);
+    const synced = syncLessonsWithCart(Array.isArray(data) ? data : []);
+    lessons.value = synced;
+    loadEnrolmentsForLessons(synced);
   } catch (err) {
     console.error('[Frontend] Error loading lessons:', err);
     error.value = err.message || 'Failed to connect to backend server.';
@@ -380,20 +488,22 @@ const loadLessons = async () => {
   }
 };
 
-// Perform live search query to backend GET /search?q=...
+// Perform live search and/or teacher filter query to backend
 const performSearch = async (query) => {
-  const trimmed = query.trim();
+  const trimmed = String(query || '').trim();
   isSearching.value = true;
   error.value = null;
 
   try {
     let data;
     if (!trimmed) {
-      data = await fetchLessons();
+      data = await fetchLessons(selectedTeacher.value);
     } else {
-      data = await searchLessons(trimmed);
+      data = await searchLessons(trimmed, selectedTeacher.value);
     }
-    lessons.value = syncLessonsWithCart(Array.isArray(data) ? data : []);
+    const synced = syncLessonsWithCart(Array.isArray(data) ? data : []);
+    lessons.value = synced;
+    loadEnrolmentsForLessons(synced);
   } catch (err) {
     console.error('[Frontend] Live search failed:', err);
     error.value = err.message || 'Search request failed.';
@@ -402,9 +512,9 @@ const performSearch = async (query) => {
   }
 };
 
-// Retry whichever fetch was last active (full list or active search query)
+// Retry whichever fetch was last active
 const retryLastFetch = () => {
-  if (searchQuery.value.trim()) {
+  if (hasActiveFilters.value) {
     performSearch(searchQuery.value);
   } else {
     loadLessons();
@@ -419,9 +529,23 @@ watch(searchQuery, (newQuery) => {
   }, 250);
 });
 
-// Clear search input and restore full catalog
+// Trigger immediate backend filter when teacher selection changes
+watch(selectedTeacher, () => {
+  clearTimeout(searchDebounceTimer);
+  performSearch(searchQuery.value);
+});
+
+// Clear search input and refresh
 const clearSearch = () => {
   searchQuery.value = '';
+  clearTimeout(searchDebounceTimer);
+  performSearch('');
+};
+
+// Clear both search input and selected teacher
+const clearAllFilters = () => {
+  searchQuery.value = '';
+  selectedTeacher.value = '';
   clearTimeout(searchDebounceTimer);
   performSearch('');
 };
@@ -502,9 +626,9 @@ const handleCheckout = async ({ name, phone }) => {
     console.log('[Checkout] Order created successfully:', orderResult);
 
     // 3. For each booked lesson, persist the new remaining space on the backend (PUT /lessons/:id)
-    const updatePromises = cart.value.map(item => {
+    const bookedItems = [...cart.value];
+    const updatePromises = bookedItems.map(item => {
       const currentLesson = lessons.value.find(l => l._id === item._id);
-      // The remaining space has already been decremented in local state
       const remainingSpace = currentLesson ? currentLesson.space : 0;
       console.log(`[Checkout] Updating lesson ${item._id} (${item.topic}) spaces to ${remainingSpace}`);
       return updateLessonSpaces(item._id, remainingSpace);
@@ -520,14 +644,17 @@ const handleCheckout = async ({ name, phone }) => {
       phone,
       totalItems: totalCartCount.value,
       totalPrice: totalCartPrice.value,
-      items: [...cart.value]
+      items: bookedItems
     };
 
     // 5. Reset cart and checkout input fields
     cart.value = [];
     cartViewRef.value?.resetForm();
 
-    // 6. Return smoothly to the Lesson Catalog view
+    // 6. Refresh enrolment counts for booked lessons
+    loadEnrolmentsForLessons(lessons.value);
+
+    // 7. Return smoothly to the Lesson Catalog view
     showCart.value = false;
 
     // Scroll to top to reveal confirmation banner
@@ -542,6 +669,7 @@ const handleCheckout = async ({ name, phone }) => {
 };
 
 onMounted(() => {
+  loadTeachers();
   loadLessons();
 });
 </script>
@@ -559,7 +687,8 @@ onMounted(() => {
 
 /* Global focus-visible styling inside component tree */
 button:focus-visible,
-input:focus-visible {
+input:focus-visible,
+select:focus-visible {
   outline: 3px solid #2563eb;
   outline-offset: 2px;
 }
@@ -968,6 +1097,15 @@ input:focus-visible {
   background-color: #b91c1c;
 }
 
+/* Search & Teacher Filter Row */
+.search-filter-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  align-items: stretch;
+}
+
 /* Live Search Box */
 .search-box-wrap {
   position: relative;
@@ -977,9 +1115,9 @@ input:focus-visible {
   border: 1px solid #cbd5e1;
   border-radius: 12px;
   padding: 0.75rem 1.25rem;
-  margin-bottom: 1.25rem;
   box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  min-width: 0;
 }
 
 .search-box-wrap:focus-within {
@@ -1023,21 +1161,62 @@ input:focus-visible {
   flex-shrink: 0;
 }
 
-.btn-clear {
+.btn-clear,
+.btn-clear-teacher {
   background: none;
   border: none;
   color: #64748b;
   cursor: pointer;
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
   flex-shrink: 0;
   transition: color 0.15s, background-color 0.15s;
 }
 
-.btn-clear:hover {
+.btn-clear:hover,
+.btn-clear-teacher:hover {
   color: #0f172a;
   background-color: #f1f5f9;
+}
+
+/* Teacher Selector Control */
+.teacher-filter-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 0.5rem 0.9rem;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+  min-width: 0;
+}
+
+.teacher-filter-label {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.teacher-select {
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  color: #0f172a;
+  border-radius: 8px;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.92rem;
+  font-weight: 500;
+  cursor: pointer;
+  min-width: 185px;
+  max-width: 100%;
+  transition: border-color 0.15s ease;
+}
+
+.teacher-select:hover {
+  border-color: #cbd5e1;
 }
 
 /* Sorting Controls Toolbar */
@@ -1195,6 +1374,21 @@ input:focus-visible {
 }
 
 /* Responsive adjustments */
+@media (max-width: 900px) {
+  .search-filter-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .teacher-filter-wrap {
+    justify-content: space-between;
+  }
+
+  .teacher-select {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
 @media (max-width: 768px) {
   .sort-toolbar {
     flex-direction: column;
@@ -1242,6 +1436,10 @@ input:focus-visible {
   .search-input {
     font-size: 0.95rem;
     margin-left: 0.5rem;
+  }
+
+  .teacher-filter-wrap {
+    padding: 0.65rem 0.9rem;
   }
 
   .sort-toolbar {

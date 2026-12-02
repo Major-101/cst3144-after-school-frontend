@@ -20,6 +20,11 @@
       <h3 class="lesson-topic">{{ lesson.topic }}</h3>
 
       <div class="lesson-details">
+        <p v-if="teacherDisplay" class="detail-row">
+          <span class="detail-label"><span aria-hidden="true">👩‍🏫</span> Teacher:</span>
+          <span class="detail-value teacher-name">{{ teacherDisplay }}</span>
+        </p>
+
         <p class="detail-row">
           <span class="detail-label"><span aria-hidden="true">📍</span> Location:</span>
           <span class="detail-value">{{ lesson.location }}</span>
@@ -38,6 +43,11 @@
           >
             {{ lesson.space > 0 ? `${lesson.space} available` : 'Sold Out' }}
           </span>
+        </p>
+
+        <p v-if="enrolment !== null" class="detail-row">
+          <span class="detail-label"><span aria-hidden="true">👥</span> Enrolled:</span>
+          <span class="detail-value enrolled-tag">{{ enrolment }} booked</span>
         </p>
       </div>
     </div>
@@ -59,17 +69,29 @@
 </template>
 
 <script setup>
+import { computed } from 'vue';
 import { getLessonImageUrl } from '../services/apiService';
 import { handleLessonImageError } from '../utils/imageFallback';
 
-defineProps({
+const props = defineProps({
   lesson: {
     type: Object,
     required: true
+  },
+  enrolment: {
+    type: Number,
+    default: null
   }
 });
 
 defineEmits(['add-to-cart']);
+
+const teacherDisplay = computed(() => {
+  const firstName = props.lesson.teacher?.firstName ?? props.lesson.firstName;
+  const lastName = props.lesson.teacher?.lastName ?? props.lesson.lastName;
+  if (!firstName && !lastName) return null;
+  return [firstName, lastName].filter(Boolean).join(' ').trim();
+});
 </script>
 
 <style scoped>
@@ -197,6 +219,10 @@ defineEmits(['add-to-cart']);
   word-break: break-word;
 }
 
+.teacher-name {
+  color: #334155;
+}
+
 .price-tag {
   color: #059669;
   font-size: 1.1rem;
@@ -214,6 +240,11 @@ defineEmits(['add-to-cart']);
 .space-tag.no-space {
   color: #dc2626;
   font-weight: 700;
+}
+
+.enrolled-tag {
+  color: #6366f1;
+  font-size: 0.88rem;
 }
 
 /* Card Footer */
